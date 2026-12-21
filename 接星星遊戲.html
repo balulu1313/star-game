@@ -1,0 +1,51 @@
+<!doctype html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>接星星</title>
+  <style>
+    :root { --ink:#1f2340; --pink:#ff6b9d; --yellow:#ffd166; --sky:#bde9ff; }
+    * { box-sizing:border-box; }
+    body { margin:0; min-height:100vh; display:grid; place-items:center; font-family:system-ui,"Noto Sans TC",sans-serif; color:var(--ink); background:linear-gradient(135deg,#fff3f8,#e8f8ff); }
+    .wrap { width:min(94vw,720px); }
+    .top { display:flex; justify-content:space-between; align-items:center; gap:12px; margin-bottom:12px; }
+    h1 { margin:0; font-size:clamp(24px,5vw,40px); letter-spacing:.08em; }
+    .stats { display:flex; gap:10px; font-weight:800; }
+    .pill { background:white; border:2px solid #fff; box-shadow:0 5px 15px #4b37651a; border-radius:999px; padding:8px 14px; }
+    .game { position:relative; overflow:hidden; border-radius:28px; background:linear-gradient(#8fdcff,#e9fbff 72%,#fff); box-shadow:0 18px 40px #51687b2b; }
+    canvas { display:block; width:100%; height:auto; touch-action:none; }
+    .overlay { position:absolute; inset:0; display:grid; place-items:center; padding:24px; background:#1f234055; }
+    .card { max-width:420px; text-align:center; background:#fffdf9; border-radius:24px; padding:28px; box-shadow:0 14px 35px #24324b45; }
+    .card h2 { margin:0 0 8px; font-size:30px; }
+    .card p { margin:8px 0 20px; line-height:1.6; }
+    button { border:0; border-radius:999px; padding:12px 24px; font-size:17px; font-weight:800; color:white; background:var(--pink); cursor:pointer; box-shadow:0 6px 0 #cc4778; }
+    button:active { transform:translateY(3px); box-shadow:0 3px 0 #cc4778; }
+    .hint { text-align:center; margin:12px 0 0; opacity:.72; font-size:14px; }
+  </style>
+</head>
+<body>
+  <main class="wrap">
+    <div class="top"><h1>✨ 接星星</h1><div class="stats"><span class="pill">分數：<b id="score">0</b></span><span class="pill">生命：<b id="lives">❤️❤️❤️</b></span></div></div>
+    <section class="game"><canvas id="game" width="720" height="520" aria-label="接星星遊戲"></canvas><div class="overlay" id="overlay"><div class="card"><h2>準備好了嗎？</h2><p>移動籃子接住星星！<br>電腦用滑鼠，手機用手指。</p><button id="start">開始遊戲</button></div></div></section>
+    <p class="hint">每接到一顆星星 +10 分；漏接 3 顆就結束。</p>
+  </main>
+  <script>
+    const canvas = document.querySelector('#game'), ctx = canvas.getContext('2d');
+    const scoreEl = document.querySelector('#score'), livesEl = document.querySelector('#lives'), overlay = document.querySelector('#overlay'), start = document.querySelector('#start');
+    let score=0, lives=3, running=false, last=0, spawn=0, stars=[], basket={x:310,y:450,w:100,h:34}, raf;
+    const colors=['#ffd166','#ff8fab','#a0e7e5','#bdb2ff','#ffb4a2'];
+    function resizeBasket(x){ basket.x=Math.max(0,Math.min(canvas.width-basket.w,x-basket.w/2)); }
+    function pointer(e){ const r=canvas.getBoundingClientRect(); resizeBasket((e.clientX-r.left)*canvas.width/r.width); }
+    canvas.addEventListener('pointermove',pointer); canvas.addEventListener('pointerdown',pointer);
+    function reset(){ score=0; lives=3; stars=[]; basket.x=310; scoreEl.textContent=0; livesEl.textContent='❤️❤️❤️'; }
+    function addStar(){ stars.push({x:18+Math.random()*684,y:-22,r:12+Math.random()*7,vy:100+Math.random()*80,c:colors[Math.floor(Math.random()*colors.length)],spin:Math.random()*6}); }
+    function draw(){ ctx.clearRect(0,0,720,520); const g=ctx.createLinearGradient(0,0,0,520); g.addColorStop(0,'#8fdcff'); g.addColorStop(1,'#effcff'); ctx.fillStyle=g; ctx.fillRect(0,0,720,520); ctx.fillStyle='#ffffff88'; for(let i=0;i<6;i++){ctx.beginPath();ctx.arc(70+i*145,80+(i%2)*55,28,0,Math.PI*2);ctx.arc(100+i*145,80+(i%2)*55,22,0,Math.PI*2);ctx.fill();} ctx.fillStyle='#8fd3a8'; ctx.fillRect(0,485,720,35);
+      for(const s of stars){ctx.save();ctx.translate(s.x,s.y);ctx.rotate(s.spin);ctx.fillStyle=s.c;ctx.beginPath();for(let i=0;i<10;i++){const a=-Math.PI/2+i*Math.PI/5, rr=i%2?s.r*.42:s.r;ctx.lineTo(Math.cos(a)*rr,Math.sin(a)*rr);}ctx.closePath();ctx.fill();ctx.restore();}
+      ctx.fillStyle='#7b4b36';ctx.beginPath();ctx.roundRect(basket.x,basket.y,basket.w,basket.h,12);ctx.fill();ctx.fillStyle='#b9784f';ctx.beginPath();ctx.roundRect(basket.x+8,basket.y-10,basket.w-16,18,9);ctx.fill();
+    }
+    function loop(t){ if(!running)return; const dt=Math.min(.033,(t-last)/1000||0); last=t; spawn+=dt; if(spawn>.65){spawn=0;addStar();} for(let i=stars.length-1;i>=0;i--){const s=stars[i];s.y+=s.vy*dt;s.spin+=dt*2; if(s.y+s.r>basket.y&&s.y-s.r<basket.y+basket.h&&s.x>basket.x&&s.x<basket.x+basket.w){score+=10;scoreEl.textContent=score;stars.splice(i,1);}else if(s.y-s.r>520){lives--;livesEl.textContent='❤️'.repeat(lives)+'🖤'.repeat(3-lives);stars.splice(i,1);if(lives<=0){running=false;overlay.style.display='grid';overlay.querySelector('h2').textContent='遊戲結束！';overlay.querySelector('p').innerHTML=`你的分數是 <b>${score}</b> 分<br>再試一次，挑戰更高分！`;start.textContent='重新開始';}}}draw();raf=requestAnimationFrame(loop);}
+    start.addEventListener('click',()=>{reset();running=true;overlay.style.display='none';last=performance.now();cancelAnimationFrame(raf);requestAnimationFrame(loop);}); draw();
+  </script>
+</body>
+</html>
